@@ -1,56 +1,59 @@
-from typing import Any
+"""Servicio de vacantes: búsquedas filtradas y gestión de favoritos.
+
+Los favoritos se guardan en 'usuarios.favoritos' como una lista de ObjectId
+que apuntan a documentos de la colección 'vacantes'.
+"""
+import re
+from typing import Optional
+
+from bson import ObjectId
+from bson.errors import InvalidId
+
+from config.database import get_collections
+
+# Nombres de campo de la colección 'vacantes'.
+# Si el esquema del seed (issue #6) usa otros nombres, solo hay que cambiarlos aquí.
+CAMPO_TECNOLOGIAS = "tecnologias"   # lista de strings
+CAMPO_SALARIO = "salario"           # número
+CAMPO_UBICACION = "ubicacion"       # string
+
+
+def _a_objectid(valor) -> Optional[ObjectId]:
+    """Convierte un str/ObjectId a ObjectId. Devuelve None si no es válido."""
+    if isinstance(valor, ObjectId):
+        return valor
+    try:
+        return ObjectId(str(valor))
+    except (InvalidId, TypeError):
+        return None
+
+
+def _limpiar_vacante(doc: dict) -> dict:
+    """Prepara una vacante para el bot: _id como str y sin campos internos."""
+    limpio = dict(doc)
+    limpio["id"] = str(limpio.pop("_id"))
+    limpio.pop("score", None)
+    return limpio
 
 
 def buscar_vacantes(
-    palabra_clave: str | None = None,
-    tecnologias: list[str] | None = None,
-    salario_minimo: float | int | None = None,
-    ubicacion: str | None = None,
+    palabra_clave: Optional[str] = None,
+    tecnologias: Optional[list[str]] = None,
+    salario_minimo: Optional[float] = None,
+    ubicacion: Optional[str] = None,
     limite: int = 10,
-) -> list[dict[str, Any]]:
+) -> list[dict]:
+    """Busca vacantes combinando filtros opcionales (todos se aplican con AND).
+
+    - palabra_clave: búsqueda con $text (usa el índice de texto).
+    - tecnologias: $in; basta con que la vacante tenga alguna de ellas.
+    - salario_minimo: $gte sobre el salario.
+    - ubicacion: $regex sin distinguir mayúsculas.
+    Devuelve una lista de dicts con 'id' (str), lista para formatear en el bot.
     """
-    Busca vacantes en la colección 'vacantes' aplicando filtros y operadores de MongoDB
-    (por ejemplo: $text/$regex, $in, $gte).
+    vacantes = get_collections()["vacantes"]
+    filtro: dict = {}
 
-    Retorna una lista de documentos/diccionarios de vacantes listos para formatear en el bot.
-    """
-    raise NotImplementedError("Pendiente de implementar en services/vacantes_service.py")
-
-
-def obtener_vacante_por_id(vacante_id: str) -> dict[str, Any] | None:
-    """
-    Obtiene una vacante específica a partir de su ObjectId en formato string.
-
-    Retorna el documento encontrado o None si el ID no es válido o no existe.
-    """
-    raise NotImplementedError("Pendiente de implementar en services/vacantes_service.py")
-
-
-def agregar_favorito(telegram_id: int, vacante_id: str) -> bool:
-    """
-    Guarda la referencia (ObjectId) de una vacante en el arreglo 'favoritos'
-    del documento del usuario en la colección 'usuarios' (evitando duplicados).
-
-    Retorna True si se agregó o ya estaba guardada, False en caso de error.
-    """
-    raise NotImplementedError("Pendiente de implementar en services/vacantes_service.py")
-
-
-def eliminar_favorito(telegram_id: int, vacante_id: str) -> bool:
-    """
-    Elimina la referencia (ObjectId) de una vacante del arreglo 'favoritos'
-    del usuario mediante $pull.
-
-    Retorna True si se completó la operación, False en caso contrario.
-    """
-    raise NotImplementedError("Pendiente de implementar en services/vacantes_service.py")
-
-
-def obtener_favoritos(telegram_id: int) -> list[dict[str, Any]]:
-    """
-    Consulta los ObjectId en 'favoritos' del usuario y recupera los documentos
-    correspondientes desde la colección 'vacantes'.
-
-    Retorna la lista de vacantes favoritas del usuario.
-    """
-    raise NotImplementedError("Pendiente de implementar en services/vacantes_service.py")
+    palabra_clave = (palabra_clave or "").strip()
+    if palabra_clave:
+        filtro["$text"] = {"$search": palabra_clave}
