@@ -42,7 +42,7 @@ Solución de software desarrollada en **Python** con **MongoDB Atlas** (`Buscado
 
    ```env
    TELEGRAM_TOKEN=token_de_botfather
-   MONGO_URI=mongodb+srv://USUARIO:CONTRASEÑA@NOMBRE_DEL_CLUSTER.mongodb.net/?retryWrites=true&w=majority
+   MONGO_URI=mongodb+srv://USUARIO:CONTRASEÑA@NOMBRE_DEL_CLUSTER.vpnkocs.mongodb.net/
    DB_NAME=Jobfinder
    ```
 
@@ -67,6 +67,9 @@ job-finder-bot/
 ├── README.md
 ├── requirements.txt
 ├── main.py
+├── load_data.py
+├── data/
+│   └── sample_vacantes.json
 ├── config/
 │   └── database.py
 ├── database/
