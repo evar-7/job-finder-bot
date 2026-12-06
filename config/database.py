@@ -24,4 +24,5 @@ def get_collections():
     return {
         "usuarios": db["usuarios"],
         "vacantes": db["vacantes"],
+        "usuarios_favoritos": db["usuarios_favoritos"],
     }

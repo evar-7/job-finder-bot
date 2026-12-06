@@ -6,14 +6,19 @@ from telegram.ext import (
     ApplicationBuilder,
     CallbackQueryHandler,
     CommandHandler,
+    ConversationHandler,
+    MessageHandler,
+    filters,
 )
 from bot.handlers import (
     menu_callback_handler,
     start_handler,
-    buscar_handler,
-    favorita_handler,
-    eliminar_favorita_handler,
-    preferencias_handler,
+    buscar_por_palabra_handler,
+    BUSCAR_TIPO,
+    BUSCAR_PALABRA,
+    BUSCAR_TECNOLOGIA,
+    BUSCAR_SALARIO,
+    VER_RESULTADOS,
 )
 from config.database import get_database
 
@@ -40,12 +45,38 @@ def main() -> None:
 
     app = ApplicationBuilder().token(token).build()
 
-    app.add_handler(CommandHandler("start", start_handler))
-    app.add_handler(CommandHandler("buscar", buscar_handler))
-    app.add_handler(CommandHandler("favorita", favorita_handler))
-    app.add_handler(CommandHandler("eliminar_favorito", eliminar_favorita_handler))
-    app.add_handler(CommandHandler("preferencias", preferencias_handler))
-    app.add_handler(CallbackQueryHandler(menu_callback_handler))
+    # Máquina conversacional para búsqueda
+    conv_handler = ConversationHandler(
+        entry_points=[
+            CommandHandler("start", start_handler),
+            CallbackQueryHandler(menu_callback_handler, pattern="^(menu_|buscar_|resultado_|agregar_fav_|quitar_fav_|tech_|salario_|noop)"),
+        ],
+        states={
+            BUSCAR_TIPO: [
+                CallbackQueryHandler(menu_callback_handler, pattern="^(buscar_|menu_|resultado_)"),
+            ],
+            BUSCAR_PALABRA: [
+                MessageHandler(filters.TEXT & ~filters.COMMAND, buscar_por_palabra_handler),
+                CallbackQueryHandler(menu_callback_handler, pattern="^menu_volver"),
+            ],
+            BUSCAR_TECNOLOGIA: [
+                CallbackQueryHandler(menu_callback_handler, pattern="^(tech_|buscar_volver|menu_volver)"),
+            ],
+            BUSCAR_SALARIO: [
+                CallbackQueryHandler(menu_callback_handler, pattern="^(salario_|buscar_volver|menu_volver)"),
+            ],
+            VER_RESULTADOS: [
+                CallbackQueryHandler(menu_callback_handler, pattern="^(resultado_|agregar_fav_|quitar_fav_|buscar_|menu_)"),
+            ],
+        },
+        fallbacks=[
+            CommandHandler("start", start_handler),
+            CallbackQueryHandler(menu_callback_handler, pattern="^menu_volver"),
+        ],
+        allow_reentry=True,
+    )
+
+    app.add_handler(conv_handler)
 
     logger.info("Bot iniciado. Esperando mensajes...")
     app.run_polling()
