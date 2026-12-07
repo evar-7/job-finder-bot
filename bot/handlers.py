@@ -108,6 +108,16 @@ async def menu_callback_handler(update: Update, context: ContextTypes.DEFAULT_TY
         )
         return ConversationHandler.END
     
+    # Preferencias: editar
+    elif callback_data == "pref_editar_puesto":
+        return await pref_editar_puesto_handler(update, context)
+    elif callback_data == "pref_editar_tecnologia":
+        return await pref_editar_tecnologia_handler(update, context)
+    elif callback_data == "pref_editar_salario":
+        return await pref_editar_salario_handler(update, context)
+    elif callback_data == "pref_limpiar_todo":
+        return await pref_limpiar_todo_handler(update, context)
+    
     # Búsqueda: opciones
     elif callback_data == "buscar_palabra":
         await query.edit_message_text(
@@ -339,7 +349,9 @@ async def mostrar_resultado_actual(update: Update, context: ContextTypes.DEFAULT
 
 
 async def preferencias_menu_handler(update: Update, context: ContextTypes.DEFAULT_TYPE) -> int:
-    """Muestra el menú de preferencias."""
+    """Muestra el menú de preferencias y opciones de edición."""
+    from telegram import InlineKeyboardButton, InlineKeyboardMarkup
+    
     query = update.callback_query
     telegram_id = update.effective_user.id
     
@@ -352,19 +364,165 @@ async def preferencias_menu_handler(update: Update, context: ContextTypes.DEFAUL
         f"🎯 Puesto: {prefs.get('puesto') or 'No definido'}\n"
         f"🛠️ Tecnologías: {', '.join(prefs.get('tecnologias', [])) or 'Ninguna'}\n"
         f"💰 Salario Mínimo: ${prefs.get('salario_minimo') or 'Sin límite'}\n\n"
-        "Escribe tu nueva preferencia o presiona Volver:"
+        "Selecciona qué quieres editar:"
     )
+    
+    keyboard = InlineKeyboardMarkup([
+        [InlineKeyboardButton("🎯 Editar Puesto", callback_data="pref_editar_puesto")],
+        [InlineKeyboardButton("🛠️ Editar Tecnologías", callback_data="pref_editar_tecnologia")],
+        [InlineKeyboardButton("💰 Editar Salario", callback_data="pref_editar_salario")],
+        [InlineKeyboardButton("🗑️ Limpiar Todo", callback_data="pref_limpiar_todo")],
+        [InlineKeyboardButton("🔙 Volver al Menú", callback_data="menu_volver")],
+    ])
     
     if query:
         await query.edit_message_text(
             text=texto,
             parse_mode="Markdown",
-            reply_markup=main_menu_keyboard()
+            reply_markup=keyboard
         )
     else:
         await update.message.reply_text(
             text=texto,
             parse_mode="Markdown",
+            reply_markup=keyboard
+        )
+    
+    return BUSCAR_TIPO
+
+
+async def pref_editar_puesto_handler(update: Update, context: ContextTypes.DEFAULT_TYPE) -> int:
+    """Solicita al usuario que escriba el nuevo puesto."""
+    query = update.callback_query
+    await query.answer()
+    
+    from telegram import InlineKeyboardButton, InlineKeyboardMarkup
+    keyboard = InlineKeyboardMarkup([
+        [InlineKeyboardButton("❌ Cancelar", callback_data="menu_volver")]
+    ])
+    
+    await query.edit_message_text(
+        text="🎯 Escribe el puesto deseado (ej: Python Developer, Backend Engineer):",
+        parse_mode="Markdown",
+        reply_markup=keyboard
+    )
+    context.user_data["pref_editar"] = "puesto"
+    return PREF_PUESTO
+
+
+async def pref_editar_tecnologia_handler(update: Update, context: ContextTypes.DEFAULT_TYPE) -> int:
+    """Solicita al usuario que escriba las tecnologías."""
+    query = update.callback_query
+    await query.answer()
+    
+    from telegram import InlineKeyboardButton, InlineKeyboardMarkup
+    keyboard = InlineKeyboardMarkup([
+        [InlineKeyboardButton("❌ Cancelar", callback_data="menu_volver")]
+    ])
+    
+    await query.edit_message_text(
+        text="🛠️ Escribe las tecnologías separadas por comas (ej: Python, MongoDB, Docker):",
+        parse_mode="Markdown",
+        reply_markup=keyboard
+    )
+    context.user_data["pref_editar"] = "tecnologia"
+    return PREF_TECNOLOGIA
+
+
+async def pref_editar_salario_handler(update: Update, context: ContextTypes.DEFAULT_TYPE) -> int:
+    """Solicita al usuario que escriba el salario mínimo."""
+    query = update.callback_query
+    await query.answer()
+    
+    from telegram import InlineKeyboardButton, InlineKeyboardMarkup
+    keyboard = InlineKeyboardMarkup([
+        [InlineKeyboardButton("❌ Cancelar", callback_data="menu_volver")]
+    ])
+    
+    await query.edit_message_text(
+        text="💰 Escribe el salario mínimo deseado (ej: 1500, 2000):",
+        parse_mode="Markdown",
+        reply_markup=keyboard
+    )
+    context.user_data["pref_editar"] = "salario"
+    return PREF_SALARIO
+
+
+async def guardar_preferencia_handler(update: Update, context: ContextTypes.DEFAULT_TYPE) -> int:
+    """Guarda la preferencia editada en MongoDB."""
+    from services.usuarios_service import actualizar_preferencias
+    from telegram import InlineKeyboardButton, InlineKeyboardMarkup
+    
+    if not update.message or not update.message.text:
+        return PREF_PUESTO
+    
+    telegram_id = update.effective_user.id
+    texto = update.message.text.strip()
+    pref_tipo = context.user_data.get("pref_editar")
+    
+    # Cancelar si escribe "cancelar" o comandos
+    if texto.lower() in ["/cancelar", "cancelar"]:
+        await update.message.reply_text(
+            text="¿Qué quieres hacer?",
+            reply_markup=main_menu_keyboard()
+        )
+        return ConversationHandler.END
+    
+    try:
+        if pref_tipo == "puesto":
+            actualizar_preferencias(telegram_id, puesto=texto)
+            await update.message.reply_text(f"✅ Puesto actualizado: {texto}")
+        
+        elif pref_tipo == "tecnologia":
+            techs = [t.strip() for t in texto.split(",") if t.strip()]
+            actualizar_preferencias(telegram_id, tecnologias=techs)
+            await update.message.reply_text(f"✅ Tecnologías actualizadas: {', '.join(techs)}")
+        
+        elif pref_tipo == "salario":
+            try:
+                salario = float(texto)
+                actualizar_preferencias(telegram_id, salario_minimo=salario)
+                await update.message.reply_text(f"✅ Salario mínimo actualizado a: ${salario:.0f}")
+            except ValueError:
+                await update.message.reply_text("❌ Por favor escribe un número válido (ej: 1500)")
+                return context.user_data.get("pref_editar_estado", PREF_SALARIO)
+    
+    except Exception as e:
+        await update.message.reply_text(f"❌ Error al guardar: {str(e)}")
+        return PREF_PUESTO
+    
+    # Volver al menú principal
+    await update.message.reply_text(
+        text="¿Qué quieres hacer?",
+        reply_markup=main_menu_keyboard()
+    )
+    
+    return ConversationHandler.END
+
+
+async def pref_limpiar_todo_handler(update: Update, context: ContextTypes.DEFAULT_TYPE) -> int:
+    """Limpia todas las preferencias del usuario."""
+    from services.usuarios_service import actualizar_preferencias
+    
+    query = update.callback_query
+    await query.answer()
+    telegram_id = update.effective_user.id
+    
+    try:
+        # Pasar explícitamente los 3 campos vacíos para limpiar
+        actualizar_preferencias(
+            telegram_id,
+            puesto="",
+            tecnologias=[],
+            salario_minimo=None
+        )
+        await query.edit_message_text(
+            text="✅ Preferencias restablecidas correctamente.\n\n¿Qué quieres hacer?",
+            reply_markup=main_menu_keyboard()
+        )
+    except Exception as e:
+        await query.edit_message_text(
+            text=f"❌ Error al limpiar preferencias: {str(e)}",
             reply_markup=main_menu_keyboard()
         )
     
