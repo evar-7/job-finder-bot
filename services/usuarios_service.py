@@ -36,18 +36,24 @@ def actualizar_preferencias(
 ) -> bool:
     """Actualiza las preferencias de búsqueda del usuario usando $set.
     
+    Solo actualiza los campos que se pasan explícitamente (no None).
+    Para limpiar un campo, pasa "" (string vacío) o [] (lista vacía).
+    
     Args:
         telegram_id: ID de Telegram del usuario
-        puesto: Puesto deseado (ej: "Python Junior")
-        tecnologias: Lista de tecnologías de interés
-        salario_minimo: Salario mínimo requerido
+        puesto: Puesto deseado (ej: "Python Junior"), "" para limpiar
+        tecnologias: Lista de tecnologías de interés, [] para limpiar
+        salario_minimo: Salario mínimo requerido, None para NO cambiar
         
     Returns:
-        True si se actualizó correctamente, False si no existe el usuario
+        True si se actualizó correctamente, False si no hay cambios
     """
     usuarios = get_collections()["usuarios"]
     
     campos_actualizar = {}
+    
+    # Solo actualizar si se pasa explícitamente (no es None por default)
+    # Esto permite pasar "" o [] para limpiar, pero no afecta otros campos
     if puesto is not None:
         campos_actualizar["preferencias.puesto"] = puesto
     if tecnologias is not None:
@@ -57,7 +63,8 @@ def actualizar_preferencias(
     
     campos_actualizar["actualizado_en"] = datetime.utcnow()
     
-    if not campos_actualizar:
+    # Debe tener al menos 1 campo además de actualizado_en
+    if len(campos_actualizar) <= 1:
         return False
     
     resultado = usuarios.update_one(

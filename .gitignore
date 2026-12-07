@@ -55,3 +55,8 @@ CLAUDE.local.md
 *.csv
 *.json
 !data/sample_*.json
+
+# Archivos locales
+annotations/
+tests/
+job-finder-bot.iml
