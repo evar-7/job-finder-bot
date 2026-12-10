@@ -29,6 +29,7 @@ from bot.handlers import (
     PREF_SALARIO,
 )
 from config.database import get_database
+from database.indexes_aggregations import crear_indices
 
 load_dotenv()
 
@@ -47,6 +48,7 @@ def main() -> None:
     db = get_database()
     db.command("ping")
     logger.info("Conexión exitosa a MongoDB Atlas (%s).", db.name)
+    logger.info("Índices creados/verificados: %s", crear_indices())
 
     loop = asyncio.new_event_loop()
     asyncio.set_event_loop(loop)
