@@ -3,8 +3,8 @@ from dotenv import load_dotenv
 from pymongo import MongoClient
 from pymongo.database import Database
 
-load_dotenv()
-
+#load_dotenv()
+load_dotenv(override=True)
 
 def get_database() -> Database:
     """Crea y devuelve la conexión a la base de datos en MongoDB Atlas."""
@@ -24,4 +24,5 @@ def get_collections():
     return {
         "usuarios": db["usuarios"],
         "vacantes": db["vacantes"],
+        "usuarios_favoritos": db["usuarios_favoritos"],
     }
